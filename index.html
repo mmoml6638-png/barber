@@ -13,7 +13,6 @@
     .gold-gradient { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
     .card-bg { background: rgba(17, 24, 39, 0.9); border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: blur(12px); }
 
-    /* ورقة طباعة مرتبة للباركود */
     .print-sheet {
       background: #ffffff;
       color: #0f172a;
@@ -54,9 +53,7 @@
 
   <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden px-6 py-3 rounded-2xl shadow-2xl font-bold text-sm"></div>
 
-  <!-- ========================================================= -->
-  <!-- CUSTOMER PORTAL (AUTO-SAVED ACCOUNT + ONE-TAP CHECK-IN)   -->
-  <!-- ========================================================= -->
+  <!-- CUSTOMER PORTAL -->
   <div id="customer-portal" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-slate-950 via-slate-900 to-black">
     <div class="w-full max-w-md card-bg rounded-3xl p-6 sm:p-8 shadow-2xl border border-amber-500/30 text-center">
       <div class="w-16 h-16 rounded-2xl gold-gradient mx-auto flex items-center justify-center text-slate-950 shadow-lg mb-4">
@@ -65,7 +62,6 @@
       <h1 id="portal-shop-name" class="text-2xl font-black text-amber-400 mb-1">صالون الحلاقة</h1>
       <p id="portal-barber-sub" class="text-slate-400 text-xs mb-6">نظام الولاء الذكي — كل 5 حلقات هدية</p>
 
-      <!-- Auto-returning known customer card -->
       <div id="portal-step-returning" class="hidden space-y-4">
         <div class="bg-slate-950/90 border border-amber-500/30 rounded-2xl p-4">
           <p class="text-xs text-slate-400">حسابك المحفوظ على هذا الجهاز</p>
@@ -82,7 +78,6 @@
         </button>
       </div>
 
-      <!-- Enter phone (first time or switched phone) -->
       <div id="portal-step-phone" class="space-y-4">
         <div class="text-right">
           <label class="block text-xs font-bold text-slate-300 mb-2">أدخل رقم هاتفك:</label>
@@ -95,7 +90,6 @@
         </button>
       </div>
 
-      <!-- Create account (name + phone) -->
       <div id="portal-step-register" class="hidden space-y-4">
         <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-300 font-semibold">
           أول مرة تزور هذا الصالون! اكتب اسمك ليُحفظ حسابك برقمك وتُحتسب أول حلاقة (1/5).
@@ -112,7 +106,6 @@
         </div>
       </div>
 
-      <!-- Result -->
       <div id="portal-step-result" class="hidden space-y-5">
         <div class="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
           <i data-lucide="party-popper" class="w-9 h-9"></i>
@@ -342,28 +335,17 @@
     </div>
   </div>
 
-  <script type="module">
-    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-
-    const FIREBASE_CONFIG = {
-      apiKey: 'YOUR_API_KEY',
-      authDomain: 'YOUR_PROJECT.firebaseapp.com',
-      projectId: 'YOUR_PROJECT_ID',
-      storageBucket: 'YOUR_PROJECT.appspot.com',
-      messagingSenderId: 'YOUR_SENDER_ID',
-      appId: 'YOUR_APP_ID'
-    };
-
+  <script>
+    const SUPABASE_URL = 'https://docqapspulrmnibkbjmj.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_W_FmS1_0SSBGoaVTGkHqPQ_BxQINkCE';
+    const STATE_ROW_ID = 'main_state';
     const STORAGE_KEY = 'barber_saas_platform_v1';
-    const DOC_REF_PATH = ['barber_saas', 'main_state'];
 
-    let useCloud = !FIREBASE_CONFIG.apiKey.startsWith('YOUR_');
-    let db = null;
-    if (useCloud) {
-      const app = initializeApp(FIREBASE_CONFIG);
-      db = getFirestore(app);
-    }
+    const useSupabase =
+      !SUPABASE_URL.startsWith('YOUR_') &&
+      !SUPABASE_ANON_KEY.startsWith('YOUR_') &&
+      !SUPABASE_ANON_KEY.startsWith('الصق_') &&
+      SUPABASE_URL.includes('supabase.co');
 
     let platform = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null') || {
       adminPassword: 'admin123',
@@ -386,39 +368,6 @@
       });
     }
 
-    async function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(platform));
-      if (!useCloud || !db) return;
-      try {
-        setSyncStatus('جاري الحفظ...');
-        await setDoc(doc(db, DOC_REF_PATH[0], DOC_REF_PATH[1]), platform, { merge: true });
-        setSyncStatus('متصل بالسحابة ✓');
-      } catch (err) {
-        console.error(err);
-        setSyncStatus('فشل المزامنة السحابية');
-        showToast('تحقق من إعدادات Firebase', 'error');
-      }
-    }
-
-    function startRealtimeSync() {
-      if (!useCloud || !db) {
-        setSyncStatus('وضع محلي (أضف مفاتيح Firebase للمزامنة)');
-        return;
-      }
-      const ref = doc(db, DOC_REF_PATH[0], DOC_REF_PATH[1]);
-      onSnapshot(ref, (snap) => {
-        if (snap.exists()) {
-          platform = { ...platform, ...snap.data() };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(platform));
-          setSyncStatus('متصل بالسحابة ✓');
-          if (portalShop) portalShop = platform.shops.find(s => s.id === portalShop.id) || portalShop;
-          restoreSession(true);
-        } else {
-          saveState();
-        }
-      });
-    }
-
     function showToast(msg, type = 'success') {
       const t = document.getElementById('toast');
       t.textContent = msg;
@@ -427,22 +376,94 @@
       setTimeout(() => t.classList.add('hidden'), 3000);
     }
 
+    async function fetchRemoteState() {
+      if (!useSupabase) return null;
+      const endpoint = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/barber_platform?id=eq.${STATE_ROW_ID}&select=state`;
+      const res = await fetch(endpoint, {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      });
+      if (!res.ok) throw new Error('Supabase fetch failed');
+      const rows = await res.json();
+      return rows?.[0]?.state || null;
+    }
+
+    async function pushRemoteState(data) {
+      if (!useSupabase) return;
+      const endpoint = `${SUPABASE_URL.replace(/\/$/, '')}/rest/v1/barber_platform?on_conflict=id`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        },
+        body: JSON.stringify([{
+          id: STATE_ROW_ID,
+          state: data,
+          updated_at: new Date().toISOString()
+        }])
+      });
+      if (!res.ok) throw new Error('Supabase save failed');
+    }
+
+    async function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(platform));
+      if (!useSupabase) return;
+      try {
+        setSyncStatus('جاري الحفظ...');
+        await pushRemoteState(platform);
+        setSyncStatus('متصل بـ Supabase ✓');
+      } catch (err) {
+        console.error(err);
+        setSyncStatus('فشل المزامنة مع Supabase');
+        showToast('تعذر الحفظ في Supabase، تحقق من المفتاح', 'error');
+      }
+    }
+
+    async function syncFromCloud(silent = true) {
+      if (!useSupabase) {
+        setSyncStatus('وضع محلي (أضف مفتاح Supabase للمزامنة)');
+        return;
+      }
+      try {
+        const remote = await fetchRemoteState();
+        if (remote && Array.isArray(remote.shops)) {
+          platform = { ...platform, ...remote };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(platform));
+          setSyncStatus('متصل بـ Supabase ✓');
+          if (portalShop) {
+            portalShop = platform.shops.find(s => s.id === portalShop.id) || portalShop;
+          }
+          restoreSession(true);
+        } else {
+          await pushRemoteState(platform);
+          setSyncStatus('متصل بـ Supabase ✓');
+        }
+      } catch (err) {
+        console.error(err);
+        setSyncStatus('تعذر الاتصال بـ Supabase');
+        if (!silent) showToast('تحقق من إعدادات Supabase', 'error');
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
       lucide.createIcons();
-      if (useCloud && db) {
-        const snap = await getDoc(doc(db, DOC_REF_PATH[0], DOC_REF_PATH[1]));
-        if (snap.exists()) platform = { ...platform, ...snap.data() };
-        startRealtimeSync();
-      } else {
-        setSyncStatus('وضع محلي');
-      }
+      await syncFromCloud(true);
 
       const params = new URLSearchParams(window.location.search);
       if (params.get('action') === 'checkin') {
         initCustomerPortal(params.get('shop'));
-        return;
+      } else {
+        restoreSession();
       }
-      restoreSession();
+
+      if (useSupabase) {
+        setInterval(() => syncFromCloud(true), 8000);
+      }
     });
 
     function restoreSession(silent = false) {
@@ -469,7 +490,7 @@
       }
     }
 
-    window.handleLogin = (e) => {
+    function handleLogin(e) {
       e.preventDefault();
       const u = document.getElementById('login-username').value.trim();
       const p = document.getElementById('login-password').value.trim();
@@ -487,25 +508,25 @@
         return;
       }
       showToast('بيانات الدخول غير صحيحة', 'error');
-    };
+    }
 
-    window.logout = () => {
+    function logout() {
       currentSession = null;
       activeShopId = null;
       sessionStorage.removeItem('barber_session');
       restoreSession();
-    };
+    }
 
-    window.updateAdminPassword = async () => {
+    async function updateAdminPassword() {
       const np = document.getElementById('new-admin-pass').value.trim();
       if (np.length < 4) return showToast('4 أحرف على الأقل', 'error');
       platform.adminPassword = np;
       document.getElementById('new-admin-pass').value = '';
       await saveState();
       showToast('تم التحديث');
-    };
+    }
 
-    window.addBarberAccount = async (e) => {
+    async function addBarberAccount(e) {
       e.preventDefault();
       const barberName = document.getElementById('barber-owner-name').value.trim();
       const shopName = document.getElementById('barber-shop-name').value.trim();
@@ -526,14 +547,14 @@
       e.target.reset();
       renderAdminDashboard();
       showToast('تم إنشاء الصالون');
-    };
+    }
 
-    window.deleteShop = async (shopId) => {
+    async function deleteShop(shopId) {
       if (!confirm('حذف الصالون نهائياً؟')) return;
       platform.shops = platform.shops.filter(s => s.id !== shopId);
       await saveState();
       renderAdminDashboard();
-    };
+    }
 
     function renderAdminDashboard() {
       document.getElementById('admin-total-shops').textContent = platform.shops.length;
@@ -583,7 +604,7 @@
       generateShopQR();
     }
 
-    window.switchBarberTab = (tab) => {
+    function switchBarberTab(tab) {
       ['customers', 'qr', 'late', 'services', 'logs'].forEach(t => {
         document.getElementById(`tab-${t}`).classList.add('hidden');
         const b = document.getElementById(`tab-btn-${t}`);
@@ -591,9 +612,9 @@
       });
       document.getElementById(`tab-${tab}`).classList.remove('hidden');
       document.getElementById(`tab-btn-${tab}`).className = 'px-4 py-2 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 whitespace-nowrap';
-    };
+    }
 
-    window.renderCustomers = () => {
+    function renderCustomers() {
       const shop = getActiveShop();
       const q = document.getElementById('search-customer').value.trim().toLowerCase();
       const filter = document.getElementById('filter-customer').value;
@@ -616,19 +637,19 @@
             </div>
           </div>`;
       }).join('');
-    };
+    }
 
-    window.openGiftModal = (id) => {
+    function openGiftModal(id) {
       const shop = getActiveShop();
       const c = shop.customers.find(x => x.id === id);
       selectedCustomerId = id;
       document.getElementById('gift-cust-name').textContent = c.name;
       document.getElementById('gift-select').innerHTML = shop.gifts.map(g => `<option value="${g.name}">${g.name}</option>`).join('');
       document.getElementById('gift-modal').classList.replace('hidden', 'flex');
-    };
-    window.closeGiftModal = () => document.getElementById('gift-modal').classList.replace('flex', 'hidden');
+    }
+    function closeGiftModal() { document.getElementById('gift-modal').classList.replace('flex', 'hidden'); }
 
-    window.confirmRedeemGift = async () => {
+    async function confirmRedeemGift() {
       const shop = getActiveShop();
       const c = shop.customers.find(x => x.id === selectedCustomerId);
       const g = document.getElementById('gift-select').value || 'هدية';
@@ -637,21 +658,21 @@
       await saveState();
       closeGiftModal();
       renderBarberDashboard();
-    };
+    }
 
-    window.deleteCustomer = async (id) => {
+    async function deleteCustomer(id) {
       if (!confirm('حذف الزبون؟')) return;
       const shop = getActiveShop();
       shop.customers = shop.customers.filter(x => x.id !== id);
       await saveState();
       renderBarberDashboard();
-    };
+    }
 
-    window.saveBaseUrl = async () => {
+    async function saveBaseUrl() {
       platform.baseUrl = document.getElementById('base-url-input').value.trim();
       await saveState();
       generateShopQR();
-    };
+    }
 
     function generateShopQR() {
       const shop = getActiveShop();
@@ -661,11 +682,11 @@
       new QRCode(box, { text: `${base}/?action=checkin&shop=${shop.id}`, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.H });
     }
 
-    window.saveWhatsappTemplate = async () => {
+    async function saveWhatsappTemplate() {
       getActiveShop().whatsappTemplate = document.getElementById('whatsapp-template-input').value.trim();
       await saveState();
       showToast('تم الحفظ');
-    };
+    }
 
     function renderLateCustomers() {
       const shop = getActiveShop();
@@ -687,7 +708,7 @@
       document.getElementById('gifts-list').innerHTML = shop.gifts.map(g => `<div class="flex justify-between bg-slate-950 px-4 py-2.5 rounded-xl text-sm"><span>🎁 ${g.name}</span><button onclick="removeGift('${g.id}')" class="text-red-400 text-xs">حذف</button></div>`).join('');
     }
 
-    window.addService = async () => {
+    async function addService() {
       const shop = getActiveShop();
       const name = document.getElementById('new-service-name').value.trim();
       const price = Number(document.getElementById('new-service-price').value) || 0;
@@ -695,17 +716,17 @@
       shop.services.push({ id: 'srv_' + Date.now(), name, price });
       document.getElementById('new-service-name').value = ''; document.getElementById('new-service-price').value = '';
       await saveState(); renderServicesAndGifts();
-    };
-    window.removeService = async (id) => { const s = getActiveShop(); s.services = s.services.filter(x => x.id !== id); await saveState(); renderServicesAndGifts(); };
-    window.addGift = async () => {
+    }
+    async function removeService(id) { const s = getActiveShop(); s.services = s.services.filter(x => x.id !== id); await saveState(); renderServicesAndGifts(); }
+    async function addGift() {
       const shop = getActiveShop();
       const name = document.getElementById('new-gift-name').value.trim();
       if (!name) return;
       shop.gifts.push({ id: 'gft_' + Date.now(), name });
       document.getElementById('new-gift-name').value = '';
       await saveState(); renderServicesAndGifts();
-    };
-    window.removeGift = async (id) => { const s = getActiveShop(); s.gifts = s.gifts.filter(x => x.id !== id); await saveState(); renderServicesAndGifts(); };
+    }
+    async function removeGift(id) { const s = getActiveShop(); s.gifts = s.gifts.filter(x => x.id !== id); await saveState(); renderServicesAndGifts(); }
 
     function renderLogs() {
       const shop = getActiveShop();
@@ -719,7 +740,7 @@
       ).join('');
     }
 
-    window.initCustomerPortal = (shopId) => {
+    function initCustomerPortal(shopId) {
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('customer-portal').classList.remove('hidden');
       portalShop = platform.shops.find(s => s.id === shopId) || platform.shops[0];
@@ -731,7 +752,7 @@
       if (!portalShop) {
         document.getElementById('portal-shop-name').textContent = 'لم يتم العثور على الصالون';
         document.getElementById('portal-step-phone').classList.remove('hidden');
-        document.getElementById('portal-step-phone').innerHTML = `<p class="text-sm text-red-400">تأكد من ربط Firebase وإضافة الصالون من لوحة الآدمن.</p>`;
+        document.getElementById('portal-step-phone').innerHTML = `<p class="text-sm text-red-400">تأكد من ربط Supabase وإضافة الصالون من لوحة الآدمن.</p>`;
         return;
       }
 
@@ -750,16 +771,16 @@
         document.getElementById('portal-step-phone').classList.remove('hidden');
       }
       lucide.createIcons();
-    };
+    }
 
-    window.checkinSavedCustomer = async () => {
+    async function checkinSavedCustomer() {
       const savedPhone = localStorage.getItem(`barber_cust_phone_${portalShop.id}`);
       const existing = portalShop.customers.find(c => normalizePhone(c.phone) === normalizePhone(savedPhone));
       if (!existing) return switchCustomerAccount();
       await recordCustomerCut(existing, '(مسح باركود)');
-    };
+    }
 
-    window.switchCustomerAccount = () => {
+    function switchCustomerAccount() {
       if (portalShop) localStorage.removeItem(`barber_cust_phone_${portalShop.id}`);
       document.getElementById('portal-phone-input').value = '';
       document.getElementById('portal-name-input').value = '';
@@ -767,9 +788,9 @@
         document.getElementById(id).classList.add('hidden')
       );
       document.getElementById('portal-step-phone').classList.remove('hidden');
-    };
+    }
 
-    window.handlePortalPhoneSubmit = async () => {
+    async function handlePortalPhoneSubmit() {
       const rawPhone = document.getElementById('portal-phone-input').value.trim();
       const norm = normalizePhone(rawPhone);
       if (norm.length < 8) return showToast('أدخل رقماً صحيحاً', 'error');
@@ -784,9 +805,9 @@
         document.getElementById('portal-step-phone').classList.add('hidden');
         document.getElementById('portal-step-register').classList.remove('hidden');
       }
-    };
+    }
 
-    window.handlePortalRegisterSubmit = async () => {
+    async function handlePortalRegisterSubmit() {
       const name = document.getElementById('portal-name-input').value.trim();
       if (!name) return showToast('اكتب اسمك', 'error');
       const srv = portalShop.services[0] || { name: 'حلاقة', price: 0 };
@@ -796,7 +817,7 @@
       localStorage.setItem(`barber_cust_phone_${portalShop.id}`, portalTempPhone);
       await saveState();
       showPortalSuccess(cust);
-    };
+    }
 
     async function recordCustomerCut(cust, tag) {
       const srv = portalShop.services[0] || { name: 'حلاقة', price: 0 };
@@ -819,15 +840,15 @@
       document.getElementById('portal-gift-alert').classList.toggle('hidden', cust.cuts < 5);
     }
 
-    window.resetPortal = (clearSaved = false) => {
+    function resetPortal(clearSaved = false) {
       if (clearSaved) return switchCustomerAccount();
       initCustomerPortal(portalShop?.id);
-    };
+    }
 
-    window.exitPortalToLogin = () => {
+    function exitPortalToLogin() {
       window.history.replaceState({}, document.title, window.location.pathname);
       restoreSession();
-    };
+    }
   </script>
 </body>
 </html>
