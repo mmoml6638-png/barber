@@ -11,11 +11,42 @@
   <style>
     body { font-family: 'Cairo', sans-serif; background-color: #090d16; color: #f8fafc; }
     .gold-gradient { background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); }
-    .card-bg { background: rgba(17, 24, 39, 0.88); border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: blur(12px); }
+    .card-bg { background: rgba(17, 24, 39, 0.9); border: 1px solid rgba(255, 255, 255, 0.08); backdrop-filter: blur(12px); }
+
+    /* ورقة طباعة مرتبة للباركود */
+    .print-sheet {
+      background: #ffffff;
+      color: #0f172a;
+      border: 3px solid #d97706;
+      border-radius: 28px;
+      padding: 36px 32px;
+      max-width: 520px;
+      margin: 0 auto;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .print-sheet::before {
+      content: "";
+      position: absolute;
+      inset: 10px;
+      border: 1.5px dashed rgba(217, 119, 6, 0.45);
+      border-radius: 20px;
+      pointer-events: none;
+    }
     @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      body { background: #ffffff !important; }
       body * { visibility: hidden; }
-      #printable-qr-card, #printable-qr-card * { visibility: visible; }
-      #printable-qr-card { position: fixed; inset: 0; margin: auto; background: #fff !important; color: #000 !important; border: 3px solid #000 !important; }
+      #printable-qr-sheet, #printable-qr-sheet * { visibility: visible; }
+      #printable-qr-sheet {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: 100%;
+        max-width: 170mm;
+        box-shadow: none !important;
+      }
     }
   </style>
 </head>
@@ -23,43 +54,65 @@
 
   <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 hidden px-6 py-3 rounded-2xl shadow-2xl font-bold text-sm"></div>
 
-  <!-- CUSTOMER PORTAL -->
+  <!-- ========================================================= -->
+  <!-- CUSTOMER PORTAL (AUTO-SAVED ACCOUNT + ONE-TAP CHECK-IN)   -->
+  <!-- ========================================================= -->
   <div id="customer-portal" class="hidden min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-slate-950 via-slate-900 to-black">
     <div class="w-full max-w-md card-bg rounded-3xl p-6 sm:p-8 shadow-2xl border border-amber-500/30 text-center">
       <div class="w-16 h-16 rounded-2xl gold-gradient mx-auto flex items-center justify-center text-slate-950 shadow-lg mb-4">
         <i data-lucide="scissors" class="w-8 h-8"></i>
       </div>
       <h1 id="portal-shop-name" class="text-2xl font-black text-amber-400 mb-1">صالون الحلاقة</h1>
-      <p class="text-slate-400 text-sm mb-6">بوابة تسجيل الحلاقة الذكية ونظام المكافآت</p>
+      <p id="portal-barber-sub" class="text-slate-400 text-xs mb-6">نظام الولاء الذكي — كل 5 حلقات هدية</p>
 
+      <!-- Auto-returning known customer card -->
+      <div id="portal-step-returning" class="hidden space-y-4">
+        <div class="bg-slate-950/90 border border-amber-500/30 rounded-2xl p-4">
+          <p class="text-xs text-slate-400">حسابك المحفوظ على هذا الجهاز</p>
+          <h2 id="ret-cust-name" class="text-xl font-black text-white mt-1"></h2>
+          <p id="ret-cust-phone" class="text-xs font-mono text-amber-400 mt-0.5"></p>
+          <div id="ret-stamps-box" class="flex justify-center gap-2 mt-3"></div>
+        </div>
+        <button onclick="checkinSavedCustomer()" class="w-full gold-gradient text-slate-950 font-black py-3.5 rounded-xl shadow-lg flex items-center justify-center gap-2">
+          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          <span>تأكيد حلاقتي اليوم</span>
+        </button>
+        <button onclick="switchCustomerAccount()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">
+          تبديل الحساب / تغيير رقم الهاتف
+        </button>
+      </div>
+
+      <!-- Enter phone (first time or switched phone) -->
       <div id="portal-step-phone" class="space-y-4">
         <div class="text-right">
-          <label class="block text-xs font-bold text-slate-300 mb-2">رقم هاتفك لتسجيل حلاقتك أو فتح حسابك:</label>
+          <label class="block text-xs font-bold text-slate-300 mb-2">أدخل رقم هاتفك:</label>
           <input type="tel" id="portal-phone-input" placeholder="0770XXXXXXX" dir="ltr"
             class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-4 py-3.5 text-center text-lg font-bold tracking-wider text-white outline-none" />
         </div>
         <button onclick="handlePortalPhoneSubmit()" class="w-full gold-gradient text-slate-950 font-black py-3.5 rounded-xl shadow-lg flex items-center justify-center gap-2">
-          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          <i data-lucide="arrow-left" class="w-5 h-5"></i>
           <span>متابعة</span>
         </button>
       </div>
 
+      <!-- Create account (name + phone) -->
       <div id="portal-step-register" class="hidden space-y-4">
         <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-xs text-amber-300 font-semibold">
-          رقمك غير مسجل. أنشئ حسابك باسمك ورقمك ليُحفظ رصيدك وتُحتسب أول حلاقة (1/5).
+          أول مرة تزور هذا الصالون! اكتب اسمك ليُحفظ حسابك برقمك وتُحتسب أول حلاقة (1/5).
         </div>
         <div class="text-right space-y-2">
           <label class="block text-xs font-bold text-slate-300">الاسم الكامل:</label>
           <input type="text" id="portal-name-input" placeholder="مثال: علي حسين"
             class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-xl px-4 py-3 text-white font-bold outline-none" />
-          <p class="text-[11px] text-slate-400">الرقم المحفوظ: <span id="portal-reg-phone-preview" class="font-mono text-amber-300"></span></p>
+          <p class="text-[11px] text-slate-400">رقم الهاتف: <span id="portal-reg-phone-preview" class="font-mono text-amber-300"></span></p>
         </div>
         <div class="flex gap-2">
-          <button onclick="resetPortal()" class="w-1/3 bg-slate-800 text-slate-300 font-bold py-3 rounded-xl">رجوع</button>
-          <button onclick="handlePortalRegisterSubmit()" class="w-2/3 gold-gradient text-slate-950 font-black py-3 rounded-xl shadow-lg">إنشاء الحساب وتسجيل (1/5)</button>
+          <button onclick="resetPortal(false)" class="w-1/3 bg-slate-800 text-slate-300 font-bold py-3 rounded-xl">رجوع</button>
+          <button onclick="handlePortalRegisterSubmit()" class="w-2/3 gold-gradient text-slate-950 font-black py-3 rounded-xl shadow-lg">إنشاء الحساب (1/5)</button>
         </div>
       </div>
 
+      <!-- Result -->
       <div id="portal-step-result" class="hidden space-y-5">
         <div class="w-16 h-16 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto">
           <i data-lucide="party-popper" class="w-9 h-9"></i>
@@ -74,8 +127,8 @@
           مبروك! أكملت 5 حلقات واستحققت هديتك المجانية اليوم!
         </div>
         <div class="flex gap-2">
-          <button onclick="resetPortal(true)" class="w-1/2 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-sm">حساب آخر</button>
-          <button onclick="resetPortal(false)" class="w-1/2 gold-gradient text-slate-950 font-black py-3 rounded-xl text-sm">تم</button>
+          <button onclick="switchCustomerAccount()" class="w-1/2 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-sm">تغيير الرقم</button>
+          <button onclick="initCustomerPortal(portalShop?.id)" class="w-1/2 gold-gradient text-slate-950 font-black py-3 rounded-xl text-sm">تم</button>
         </div>
       </div>
 
@@ -130,9 +183,7 @@
           <h3 id="admin-total-shops" class="text-3xl font-black text-amber-400 mt-1">0</h3>
         </div>
         <div class="card-bg rounded-2xl p-5 md:col-span-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-          <div>
-            <p class="text-xs text-slate-400 font-bold">تغيير كلمة مرور الآدمن (<span class="text-amber-400">admin</span>)</p>
-          </div>
+          <p class="text-xs text-slate-400 font-bold">تغيير كلمة مرور الآدمن (<span class="text-amber-400">admin</span>)</p>
           <div class="flex w-full sm:w-auto gap-2">
             <input type="text" id="new-admin-pass" placeholder="كلمة مرور جديدة" class="bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white flex-1" />
             <button onclick="updateAdminPassword()" class="bg-slate-800 text-amber-400 font-bold px-4 py-2 rounded-xl text-xs">تحديث</button>
@@ -170,7 +221,7 @@
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="openAddCustomerModal()" class="gold-gradient text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs sm:text-sm">زبون جديد</button>
+          <button onclick="switchBarberTab('qr')" class="gold-gradient text-slate-950 font-black px-4 py-2.5 rounded-xl text-xs sm:text-sm">ورقة الباركود للطباعة</button>
           <button onclick="logout()" class="bg-slate-800 text-slate-300 px-3.5 py-2.5 rounded-xl text-xs font-bold">خروج</button>
         </div>
       </div>
@@ -204,19 +255,40 @@
       </section>
 
       <section id="tab-qr" class="hidden">
-        <div class="max-w-xl mx-auto space-y-4">
-          <div id="printable-qr-card" class="card-bg rounded-3xl p-8 text-center border-2 border-amber-500/40">
-            <h2 id="qr-shop-title" class="text-2xl font-black text-amber-400">صالون الحلاقة</h2>
-            <p class="text-sm text-slate-300 mt-1 mb-6">امسح الباركود لتسجيل حلاقتك أو إنشاء حسابك</p>
-            <div class="bg-white p-4 rounded-2xl inline-block"><div id="shop-qrcode"></div></div>
-            <div class="mt-6 bg-amber-500/10 border border-amber-500/30 rounded-xl py-2 px-4 inline-block text-amber-400 font-black text-sm">كل 5 حلقات = هدية مجانية!</div>
+        <div class="max-w-2xl mx-auto space-y-5">
+          <div id="printable-qr-sheet" class="print-sheet shadow-2xl">
+            <div class="inline-flex items-center gap-2 bg-amber-500/15 text-amber-700 font-black text-xs px-4 py-1.5 rounded-full mb-3">
+              <span>بطاقة الولاء الرسمية</span>
+            </div>
+            <h2 id="qr-shop-title" class="text-3xl font-black text-slate-900">صالون الحلاقة</h2>
+            <p id="qr-barber-subtitle" class="text-sm font-bold text-amber-700 mt-1"></p>
+
+            <div class="mt-6 mb-5 flex justify-center">
+              <div class="p-4 bg-white border-2 border-slate-900 rounded-2xl shadow-sm">
+                <div id="shop-qrcode"></div>
+              </div>
+            </div>
+
+            <div class="bg-slate-900 text-amber-400 font-black text-base py-3 px-5 rounded-2xl mb-5">
+              كل 5 حلقات = هدية مجانية
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-xs text-slate-700 font-bold">
+              <div class="bg-slate-100 rounded-xl p-2.5">1. صوّر الباركود</div>
+              <div class="bg-slate-100 rounded-xl p-2.5">2. سجّل اسمك ورقمك</div>
+              <div class="bg-slate-100 rounded-xl p-2.5">3. تُحسب حلاقتك فوراً</div>
+            </div>
           </div>
+
           <div class="card-bg rounded-2xl p-4 space-y-3">
             <div class="flex gap-2">
               <input type="url" id="base-url-input" dir="ltr" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200" />
               <button onclick="saveBaseUrl()" class="bg-amber-500 text-slate-950 font-bold px-4 py-2 rounded-xl text-xs">تحديث</button>
             </div>
-            <button onclick="window.print()" class="w-full bg-slate-800 text-white font-bold py-3 rounded-xl text-sm">طباعة الباركود</button>
+            <button onclick="window.print()" class="w-full gold-gradient text-slate-950 font-black py-3.5 rounded-xl text-sm flex items-center justify-center gap-2">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              <span>طباعة ورقة الباركود المرتبة</span>
+            </button>
           </div>
         </div>
       </section>
@@ -231,7 +303,7 @@
 
       <section id="tab-services" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="card-bg rounded-2xl p-5 space-y-4">
-          <h3 class="font-black text-lg text-amber-400">الخدمات</h3>
+          <h3 class="font-black text-lg text-amber-400">الخدمات (الخدمة الأولى تُحتسب عند مسح الباركود)</h3>
           <div class="flex gap-2">
             <input type="text" id="new-service-name" placeholder="اسم الخدمة" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
             <input type="number" id="new-service-price" placeholder="السعر" class="w-28 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
@@ -260,25 +332,7 @@
     </main>
   </div>
 
-  <!-- MODALS -->
-  <div id="add-customer-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
-    <div class="card-bg rounded-3xl p-6 w-full max-w-md border border-slate-700 space-y-4">
-      <div class="flex justify-between items-center"><h3 class="font-black text-lg text-amber-400">إضافة زبون</h3><button onclick="closeAddCustomerModal()" class="text-slate-400">✕</button></div>
-      <input type="text" id="cust-name" placeholder="الاسم الكامل" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white" />
-      <input type="tel" id="cust-phone" placeholder="0770XXXXXXX" dir="ltr" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm text-white text-right" />
-      <label class="flex items-center gap-2 text-xs text-slate-300"><input type="checkbox" id="cust-first-cut" checked class="accent-amber-500" />احتساب حلاقة أولى (1/5)</label>
-      <button onclick="saveNewCustomer()" class="w-full gold-gradient text-slate-950 font-black py-3 rounded-xl">حفظ</button>
-    </div>
-  </div>
-
-  <div id="haircut-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
-    <div class="card-bg rounded-3xl p-6 w-full max-w-md border border-slate-700 space-y-4">
-      <div class="flex justify-between items-center"><h3 class="font-black text-lg">تسجيل حلاقة لـ <span id="hc-cust-name" class="text-amber-400"></span></h3><button onclick="closeHaircutModal()" class="text-slate-400">✕</button></div>
-      <select id="hc-service-select" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-3 text-sm text-white"></select>
-      <button onclick="confirmHaircut()" class="w-full gold-gradient text-slate-950 font-black py-3 rounded-xl">تأكيد</button>
-    </div>
-  </div>
-
+  <!-- GIFT MODAL -->
   <div id="gift-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center p-4 z-50">
     <div class="card-bg rounded-3xl p-6 w-full max-w-md border border-emerald-500/40 space-y-4">
       <div class="flex justify-between items-center"><h3 class="font-black text-lg text-emerald-400">صرف هدية</h3><button onclick="closeGiftModal()" class="text-slate-400">✕</button></div>
@@ -292,7 +346,6 @@
     import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
     import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
-    // استبدل القيم التالية ببيانات مشروعك من Firebase Console
     const FIREBASE_CONFIG = {
       apiKey: 'YOUR_API_KEY',
       authDomain: 'YOUR_PROJECT.firebaseapp.com',
@@ -324,6 +377,8 @@
     let portalShop = null;
     let portalTempPhone = '';
 
+    const normalizePhone = (p) => (p || '').replace(/\D/g, '').replace(/^964/, '0');
+
     function setSyncStatus(text) {
       ['sync-status-admin', 'sync-status-barber'].forEach(id => {
         const el = document.getElementById(id);
@@ -341,7 +396,7 @@
       } catch (err) {
         console.error(err);
         setSyncStatus('فشل المزامنة السحابية');
-        showToast('تعذر الحفظ في السحابة، تحقق من إعدادات Firebase', 'error');
+        showToast('تحقق من إعدادات Firebase', 'error');
       }
     }
 
@@ -356,9 +411,7 @@
           platform = { ...platform, ...snap.data() };
           localStorage.setItem(STORAGE_KEY, JSON.stringify(platform));
           setSyncStatus('متصل بالسحابة ✓');
-          if (portalShop) {
-            portalShop = platform.shops.find(s => s.id === portalShop.id) || portalShop;
-          }
+          if (portalShop) portalShop = platform.shops.find(s => s.id === portalShop.id) || portalShop;
           restoreSession(true);
         } else {
           saveState();
@@ -512,6 +565,7 @@
       document.getElementById('header-shop-name').textContent = shop.shopName;
       document.getElementById('header-barber-name').textContent = shop.barberName;
       document.getElementById('qr-shop-title').textContent = shop.shopName;
+      document.getElementById('qr-barber-subtitle').textContent = `الحلاق: ${shop.barberName}`;
       document.getElementById('base-url-input').value = platform.baseUrl;
       document.getElementById('whatsapp-template-input').value = shop.whatsappTemplate;
 
@@ -547,7 +601,7 @@
       if (filter === 'ready') list = list.filter(c => c.cuts >= 5);
       if (filter === 'late') list = list.filter(c => daysSince(c.lastVisit) >= 14);
       const grid = document.getElementById('customers-grid');
-      if (!list.length) { grid.innerHTML = `<p class="col-span-full text-center text-slate-500 py-8">لا يوجد زبائن.</p>`; return; }
+      if (!list.length) { grid.innerHTML = `<p class="col-span-full text-center text-slate-500 py-8">لا يوجد زبائن مسجلون عبر الباركود بعد.</p>`; return; }
       grid.innerHTML = list.map(c => {
         const stamps = Array.from({ length: 5 }, (_, i) => `<div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-black ${i < c.cuts ? 'gold-gradient text-slate-950' : 'bg-slate-950 text-slate-600 border border-slate-800'}">${i === 4 ? '🎁' : i + 1}</div>`).join('');
         return `
@@ -557,50 +611,11 @@
             <div class="flex gap-2">
               ${c.cuts >= 5
                 ? `<button onclick="openGiftModal('${c.id}')" class="flex-1 bg-emerald-500 text-slate-950 font-black py-2 rounded-xl text-xs">صرف الهدية</button>`
-                : `<button onclick="openHaircutModal('${c.id}')" class="flex-1 gold-gradient text-slate-950 font-black py-2 rounded-xl text-xs">+ حلاقة</button>`}
+                : `<div class="flex-1 bg-slate-900 text-amber-400 font-bold py-2 rounded-xl text-xs text-center">يُحتسب عبر الباركود (${c.cuts}/5)</div>`}
               <button onclick="deleteCustomer('${c.id}')" class="bg-slate-800 text-red-400 px-3 rounded-xl text-xs">حذف</button>
             </div>
           </div>`;
       }).join('');
-    };
-
-    window.openAddCustomerModal = () => document.getElementById('add-customer-modal').classList.replace('hidden', 'flex');
-    window.closeAddCustomerModal = () => document.getElementById('add-customer-modal').classList.replace('flex', 'hidden');
-
-    window.saveNewCustomer = async () => {
-      const shop = getActiveShop();
-      const name = document.getElementById('cust-name').value.trim();
-      const phone = document.getElementById('cust-phone').value.trim();
-      const firstCut = document.getElementById('cust-first-cut').checked;
-      if (!name || !phone) return showToast('أدخل الاسم والرقم', 'error');
-      if (shop.customers.some(c => c.phone === phone)) return showToast('الرقم مسجل مسبقاً', 'error');
-      shop.customers.unshift({ id: 'cust_' + Date.now(), name, phone, cuts: firstCut ? 1 : 0, totalGifts: 0, lastVisit: new Date().toISOString() });
-      if (firstCut) shop.logs.unshift({ customerName: name, action: shop.services[0]?.name || 'حلاقة', price: shop.services[0]?.price || 0, type: 'cut', date: new Date().toISOString() });
-      await saveState();
-      closeAddCustomerModal();
-      renderBarberDashboard();
-    };
-
-    window.openHaircutModal = (id) => {
-      const shop = getActiveShop();
-      const c = shop.customers.find(x => x.id === id);
-      selectedCustomerId = id;
-      document.getElementById('hc-cust-name').textContent = c.name;
-      document.getElementById('hc-service-select').innerHTML = shop.services.map(s => `<option value="${s.id}">${s.name} (${Number(s.price).toLocaleString()} د.ع)</option>`).join('');
-      document.getElementById('haircut-modal').classList.replace('hidden', 'flex');
-    };
-    window.closeHaircutModal = () => document.getElementById('haircut-modal').classList.replace('flex', 'hidden');
-
-    window.confirmHaircut = async () => {
-      const shop = getActiveShop();
-      const c = shop.customers.find(x => x.id === selectedCustomerId);
-      const srv = shop.services.find(s => s.id === document.getElementById('hc-service-select').value) || { name: 'حلاقة', price: 0 };
-      c.cuts = Math.min(5, (c.cuts || 0) + 1);
-      c.lastVisit = new Date().toISOString();
-      shop.logs.unshift({ customerName: c.name, action: srv.name, price: srv.price, type: 'cut', date: new Date().toISOString() });
-      await saveState();
-      closeHaircutModal();
-      renderBarberDashboard();
     };
 
     window.openGiftModal = (id) => {
@@ -643,7 +658,7 @@
       const box = document.getElementById('shop-qrcode');
       box.innerHTML = '';
       const base = platform.baseUrl.replace(/\/$/, '');
-      new QRCode(box, { text: `${base}/?action=checkin&shop=${shop.id}`, width: 210, height: 210, correctLevel: QRCode.CorrectLevel.H });
+      new QRCode(box, { text: `${base}/?action=checkin&shop=${shop.id}`, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.H });
     }
 
     window.saveWhatsappTemplate = async () => {
@@ -698,35 +713,74 @@
       tb.innerHTML = shop.logs.length ? shop.logs.map(l => `<tr><td class="py-3 font-bold">${l.customerName}</td><td class="py-3">${l.action}</td><td class="py-3 text-amber-400">${Number(l.price).toLocaleString()}</td><td class="py-3 text-xs text-slate-400" dir="ltr">${new Date(l.date).toLocaleString('ar-IQ')}</td></tr>`).join('') : `<tr><td colspan="4" class="py-6 text-center text-slate-500">لا توجد سجلات.</td></tr>`;
     }
 
-    function initCustomerPortal(shopId) {
+    function renderStamps(containerId, cuts) {
+      document.getElementById(containerId).innerHTML = Array.from({ length: 5 }, (_, i) =>
+        `<div class="w-9 h-9 rounded-full flex items-center justify-center text-xs font-black ${i < cuts ? 'gold-gradient text-slate-950' : 'bg-slate-900 text-slate-600 border border-slate-800'}">${i === 4 ? '🎁' : i + 1}</div>`
+      ).join('');
+    }
+
+    window.initCustomerPortal = (shopId) => {
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('customer-portal').classList.remove('hidden');
       portalShop = platform.shops.find(s => s.id === shopId) || platform.shops[0];
+
+      ['portal-step-returning', 'portal-step-phone', 'portal-step-register', 'portal-step-result'].forEach(id =>
+        document.getElementById(id).classList.add('hidden')
+      );
+
       if (!portalShop) {
         document.getElementById('portal-shop-name').textContent = 'لم يتم العثور على الصالون';
+        document.getElementById('portal-step-phone').classList.remove('hidden');
         document.getElementById('portal-step-phone').innerHTML = `<p class="text-sm text-red-400">تأكد من ربط Firebase وإضافة الصالون من لوحة الآدمن.</p>`;
         return;
       }
+
       document.getElementById('portal-shop-name').textContent = portalShop.shopName;
+      document.getElementById('portal-barber-sub').textContent = `الحلاق: ${portalShop.barberName} • كل 5 حلقات هدية`;
+
       const savedPhone = localStorage.getItem(`barber_cust_phone_${portalShop.id}`);
-      if (savedPhone) document.getElementById('portal-phone-input').value = savedPhone;
-    }
+      const existing = savedPhone ? portalShop.customers.find(c => normalizePhone(c.phone) === normalizePhone(savedPhone)) : null;
+
+      if (existing) {
+        document.getElementById('ret-cust-name').textContent = existing.name;
+        document.getElementById('ret-cust-phone').textContent = existing.phone;
+        renderStamps('ret-stamps-box', existing.cuts || 0);
+        document.getElementById('portal-step-returning').classList.remove('hidden');
+      } else {
+        document.getElementById('portal-step-phone').classList.remove('hidden');
+      }
+      lucide.createIcons();
+    };
+
+    window.checkinSavedCustomer = async () => {
+      const savedPhone = localStorage.getItem(`barber_cust_phone_${portalShop.id}`);
+      const existing = portalShop.customers.find(c => normalizePhone(c.phone) === normalizePhone(savedPhone));
+      if (!existing) return switchCustomerAccount();
+      await recordCustomerCut(existing, '(مسح باركود)');
+    };
+
+    window.switchCustomerAccount = () => {
+      if (portalShop) localStorage.removeItem(`barber_cust_phone_${portalShop.id}`);
+      document.getElementById('portal-phone-input').value = '';
+      document.getElementById('portal-name-input').value = '';
+      ['portal-step-returning', 'portal-step-register', 'portal-step-result'].forEach(id =>
+        document.getElementById(id).classList.add('hidden')
+      );
+      document.getElementById('portal-step-phone').classList.remove('hidden');
+    };
 
     window.handlePortalPhoneSubmit = async () => {
-      const phone = document.getElementById('portal-phone-input').value.trim();
-      if (phone.length < 8) return showToast('أدخل رقماً صحيحاً', 'error');
-      portalTempPhone = phone;
-      const existing = portalShop.customers.find(c => c.phone === phone);
+      const rawPhone = document.getElementById('portal-phone-input').value.trim();
+      const norm = normalizePhone(rawPhone);
+      if (norm.length < 8) return showToast('أدخل رقماً صحيحاً', 'error');
+      portalTempPhone = rawPhone;
+
+      const existing = portalShop.customers.find(c => normalizePhone(c.phone) === norm);
       if (existing) {
-        const srv = portalShop.services[0] || { name: 'حلاقة (QR)', price: 0 };
-        existing.cuts = Math.min(5, (existing.cuts || 0) + 1);
-        existing.lastVisit = new Date().toISOString();
-        portalShop.logs.unshift({ customerName: existing.name, action: `${srv.name} (QR)`, price: srv.price, type: 'cut', date: new Date().toISOString() });
-        localStorage.setItem(`barber_cust_phone_${portalShop.id}`, phone);
-        await saveState();
-        showPortalSuccess(existing);
+        localStorage.setItem(`barber_cust_phone_${portalShop.id}`, existing.phone);
+        await recordCustomerCut(existing, '(QR)');
       } else {
-        document.getElementById('portal-reg-phone-preview').textContent = phone;
+        document.getElementById('portal-reg-phone-preview').textContent = rawPhone;
         document.getElementById('portal-step-phone').classList.add('hidden');
         document.getElementById('portal-step-register').classList.remove('hidden');
       }
@@ -735,32 +789,39 @@
     window.handlePortalRegisterSubmit = async () => {
       const name = document.getElementById('portal-name-input').value.trim();
       if (!name) return showToast('اكتب اسمك', 'error');
-      const srv = portalShop.services[0] || { name: 'حلاقة (QR)', price: 0 };
+      const srv = portalShop.services[0] || { name: 'حلاقة', price: 0 };
       const cust = { id: 'cust_' + Date.now(), name, phone: portalTempPhone, cuts: 1, totalGifts: 0, lastVisit: new Date().toISOString() };
       portalShop.customers.unshift(cust);
-      portalShop.logs.unshift({ customerName: name, action: `${srv.name} (تسجيل QR)`, price: srv.price, type: 'cut', date: new Date().toISOString() });
+      portalShop.logs.unshift({ customerName: name, action: `${srv.name} (حساب جديد QR)`, price: srv.price, type: 'cut', date: new Date().toISOString() });
       localStorage.setItem(`barber_cust_phone_${portalShop.id}`, portalTempPhone);
       await saveState();
       showPortalSuccess(cust);
     };
 
+    async function recordCustomerCut(cust, tag) {
+      const srv = portalShop.services[0] || { name: 'حلاقة', price: 0 };
+      cust.cuts = Math.min(5, (cust.cuts || 0) + 1);
+      cust.lastVisit = new Date().toISOString();
+      portalShop.logs.unshift({ customerName: cust.name, action: `${srv.name} ${tag}`, price: srv.price, type: 'cut', date: new Date().toISOString() });
+      await saveState();
+      showPortalSuccess(cust);
+    }
+
     function showPortalSuccess(cust) {
-      document.getElementById('portal-step-phone').classList.add('hidden');
-      document.getElementById('portal-step-register').classList.add('hidden');
+      ['portal-step-returning', 'portal-step-phone', 'portal-step-register'].forEach(id =>
+        document.getElementById(id).classList.add('hidden')
+      );
       document.getElementById('portal-step-result').classList.remove('hidden');
       document.getElementById('portal-res-title').textContent = `نورتنا يا ${cust.name}!`;
       document.getElementById('portal-res-sub').textContent = `رصيدك الحالي: ${cust.cuts} من 5 حلقات`;
       document.getElementById('portal-res-phone').textContent = `حسابك محفوظ بالرقم: ${cust.phone}`;
-      document.getElementById('portal-stamps-box').innerHTML = Array.from({ length: 5 }, (_, i) => `<div class="w-10 h-10 rounded-full flex items-center justify-center font-black ${i < cust.cuts ? 'gold-gradient text-slate-950' : 'bg-slate-950 text-slate-600 border border-slate-800'}">${i === 4 ? '🎁' : i + 1}</div>`).join('');
+      renderStamps('portal-stamps-box', cust.cuts || 0);
       document.getElementById('portal-gift-alert').classList.toggle('hidden', cust.cuts < 5);
     }
 
     window.resetPortal = (clearSaved = false) => {
-      if (clearSaved && portalShop) localStorage.removeItem(`barber_cust_phone_${portalShop.id}`);
-      document.getElementById('portal-name-input').value = '';
-      document.getElementById('portal-step-result').classList.add('hidden');
-      document.getElementById('portal-step-register').classList.add('hidden');
-      document.getElementById('portal-step-phone').classList.remove('hidden');
+      if (clearSaved) return switchCustomerAccount();
+      initCustomerPortal(portalShop?.id);
     };
 
     window.exitPortalToLogin = () => {
