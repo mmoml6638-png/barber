@@ -62,20 +62,8 @@
       <h1 id="portal-shop-name" class="text-2xl font-black text-amber-400 mb-1">صالون الحلاقة</h1>
       <p id="portal-barber-sub" class="text-slate-400 text-xs mb-6">نظام الولاء الذكي — كل 5 حلقات هدية</p>
 
-      <div id="portal-step-returning" class="hidden space-y-4">
-        <div class="bg-slate-950/90 border border-amber-500/30 rounded-2xl p-4">
-          <p class="text-xs text-slate-400">حسابك المحفوظ على هذا الجهاز</p>
-          <h2 id="ret-cust-name" class="text-xl font-black text-white mt-1"></h2>
-          <p id="ret-cust-phone" class="text-xs font-mono text-amber-400 mt-0.5"></p>
-          <div id="ret-stamps-box" class="flex justify-center gap-2 mt-3"></div>
-        </div>
-        <button onclick="checkinSavedCustomer()" class="w-full gold-gradient text-slate-950 font-black py-3.5 rounded-xl shadow-lg flex items-center justify-center gap-2">
-          <i data-lucide="check-circle-2" class="w-5 h-5"></i>
-          <span>تأكيد حلاقتي اليوم</span>
-        </button>
-        <button onclick="switchCustomerAccount()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">
-          تبديل الحساب / تغيير رقم الهاتف
-        </button>
+      <div id="portal-step-loading" class="hidden space-y-3 py-4">
+        <p class="text-sm font-bold text-amber-300">جاري تسجيل حلاقتك وتحديث رصيدك...</p>
       </div>
 
       <div id="portal-step-phone" class="space-y-4">
@@ -117,10 +105,10 @@
         </div>
         <div id="portal-stamps-box" class="flex justify-center gap-2 py-2"></div>
         <div id="portal-gift-alert" class="hidden bg-emerald-500/20 border border-emerald-500 text-emerald-300 p-3 rounded-xl text-sm font-black animate-pulse">
-          مبروك! أكملت 5 حلقات واستحققت هديتك المجانية اليوم!
+          مبروك! أكملت 5 حلقات واستحققت هديتك المجانية!
         </div>
         <div class="flex gap-2">
-          <button onclick="switchCustomerAccount()" class="w-1/2 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-sm">تغيير الرقم</button>
+          <button onclick="switchCustomerAccount()" class="w-1/2 bg-slate-800 hover:bg-slate-700 text-white font-bold py-3 rounded-xl text-sm">تبديل الحساب</button>
           <button onclick="initCustomerPortal(portalShop?.id)" class="w-1/2 gold-gradient text-slate-950 font-black py-3 rounded-xl text-sm">تم</button>
         </div>
       </div>
@@ -288,29 +276,40 @@
 
       <section id="tab-late" class="hidden space-y-4">
         <div class="card-bg rounded-2xl p-5 flex flex-col sm:flex-row gap-2">
-          <input type="text" id="whatsapp-template-input" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white" />
+          <input type="text" id="whatsapp-template-input" placeholder="قالب رسالة المتأخرين: استخدم {name} و {left}" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white" />
           <button onclick="saveWhatsappTemplate()" class="gold-gradient text-slate-950 font-bold px-5 py-2.5 rounded-xl text-xs">حفظ</button>
         </div>
         <div id="late-customers-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
       </section>
 
-      <section id="tab-services" class="hidden grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="card-bg rounded-2xl p-5 space-y-4">
-          <h3 class="font-black text-lg text-amber-400">الخدمات (الخدمة الأولى تُحتسب عند مسح الباركود)</h3>
-          <div class="flex gap-2">
-            <input type="text" id="new-service-name" placeholder="اسم الخدمة" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
-            <input type="number" id="new-service-price" placeholder="السعر" class="w-28 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
-            <button onclick="addService()" class="gold-gradient text-slate-950 font-bold px-4 rounded-xl text-sm">إضافة</button>
+      <section id="tab-services" class="hidden space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="card-bg rounded-2xl p-5 space-y-4">
+            <h3 class="font-black text-lg text-amber-400">الخدمات (الخدمة الأولى تُحتسب عند مسح الباركود)</h3>
+            <div class="flex gap-2">
+              <input type="text" id="new-service-name" placeholder="اسم الخدمة" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+              <input type="number" id="new-service-price" placeholder="السعر" class="w-28 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+              <button onclick="addService()" class="gold-gradient text-slate-950 font-bold px-4 rounded-xl text-sm">إضافة</button>
+            </div>
+            <div id="services-list" class="space-y-2"></div>
           </div>
-          <div id="services-list" class="space-y-2"></div>
+          <div class="card-bg rounded-2xl p-5 space-y-4">
+            <h3 class="font-black text-lg text-emerald-400">الهدايا</h3>
+            <div class="flex gap-2">
+              <input type="text" id="new-gift-name" placeholder="اسم الهدية" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+              <button onclick="addGift()" class="bg-emerald-500 text-slate-950 font-bold px-4 rounded-xl text-sm">إضافة</button>
+            </div>
+            <div id="gifts-list" class="space-y-2"></div>
+          </div>
         </div>
-        <div class="card-bg rounded-2xl p-5 space-y-4">
-          <h3 class="font-black text-lg text-emerald-400">الهدايا</h3>
-          <div class="flex gap-2">
-            <input type="text" id="new-gift-name" placeholder="اسم الهدية" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
-            <button onclick="addGift()" class="bg-emerald-500 text-slate-950 font-bold px-4 rounded-xl text-sm">إضافة</button>
+
+        <div class="card-bg rounded-2xl p-5 space-y-3">
+          <h3 class="font-black text-base text-emerald-400">رسالة واتساب للزبون عند استحقاق الهدية (5/5)</h3>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="gift-whatsapp-template-input" placeholder="مثال: مبروك {name}، أكملت 5 حلقات في {shop} ولك هدية مجانية!" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white" />
+            <button onclick="saveGiftWhatsappTemplate()" class="bg-emerald-500 text-slate-950 font-black px-5 py-2.5 rounded-xl text-xs">حفظ رسالة الهدية</button>
           </div>
-          <div id="gifts-list" class="space-y-2"></div>
+          <p class="text-[11px] text-slate-400">المتغيرات المتاحة: <span class="font-mono text-amber-300">{name}</span> و <span class="font-mono text-amber-300">{shop}</span> و <span class="font-mono text-amber-300">{gift}</span></p>
         </div>
       </section>
 
@@ -358,8 +357,16 @@
     let selectedCustomerId = null;
     let portalShop = null;
     let portalTempPhone = '';
+    let portalAutoProcessed = false;
 
     const normalizePhone = (p) => (p || '').replace(/\D/g, '').replace(/^964/, '0');
+    const getTodayKey = () => new Date().toISOString().slice(0, 10);
+
+    function toWhatsappPhone(phone) {
+      let ph = (phone || '').replace(/\D/g, '');
+      if (ph.startsWith('0')) ph = '964' + ph.slice(1);
+      return ph;
+    }
 
     function setSyncStatus(text) {
       ['sync-status-admin', 'sync-status-barber'].forEach(id => {
@@ -456,7 +463,7 @@
 
       const params = new URLSearchParams(window.location.search);
       if (params.get('action') === 'checkin') {
-        initCustomerPortal(params.get('shop'));
+        await initCustomerPortal(params.get('shop'));
       } else {
         restoreSession();
       }
@@ -541,7 +548,8 @@
         services: [{ id: 'srv_1', name: 'حلاقة شعر ولحية', price: 10000 }],
         gifts: [{ id: 'gft_1', name: 'حلاقة مجانية' }],
         logs: [],
-        whatsappTemplate: `مرحباً {name}، اشتقنالك في ${shopName}! متبقي لك {left} حلقات للهدية.`
+        whatsappTemplate: `مرحباً {name}، اشتقنالك في ${shopName}! متبقي لك {left} حلقات للهدية.`,
+        giftWhatsappTemplate: `مبروك {name}، أكملت 5 حلقات في ${shopName} ولك هدية مجانية (${gift})!`
       });
       await saveState();
       e.target.reset();
@@ -583,14 +591,18 @@
     function renderBarberDashboard() {
       const shop = getActiveShop();
       if (!shop) return;
+      if (!shop.giftWhatsappTemplate) {
+        shop.giftWhatsappTemplate = `مبروك {name}، أكملت 5 حلقات في ${shop.shopName} ولك هدية مجانية (${giftNameFallback(shop)})!`;
+      }
       document.getElementById('header-shop-name').textContent = shop.shopName;
       document.getElementById('header-barber-name').textContent = shop.barberName;
       document.getElementById('qr-shop-title').textContent = shop.shopName;
       document.getElementById('qr-barber-subtitle').textContent = `الحلاق: ${shop.barberName}`;
       document.getElementById('base-url-input').value = platform.baseUrl;
       document.getElementById('whatsapp-template-input').value = shop.whatsappTemplate;
+      document.getElementById('gift-whatsapp-template-input').value = shop.giftWhatsappTemplate;
 
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const todayStr = getTodayKey();
       document.getElementById('stat-customers').textContent = shop.customers.length;
       document.getElementById('stat-today').textContent = shop.logs.filter(l => l.type === 'cut' && l.date.startsWith(todayStr)).length;
       document.getElementById('stat-gifts').textContent = shop.customers.filter(c => c.cuts >= 5).length;
@@ -602,6 +614,21 @@
       renderServicesAndGifts();
       renderLogs();
       generateShopQR();
+    }
+
+    function giftNameFallback(shop) {
+      return shop?.gifts?.[0]?.name || 'هدية مجانية';
+    }
+
+    function getGiftWhatsappUrl(shop, customer) {
+      const gift = giftNameFallback(shop);
+      const tpl = shop.giftWhatsappTemplate || `مبروك {name}، أكملت 5 حلقات في {shop} ولك هدية مجانية (${gift})!`;
+      const msg = tpl
+        .replaceAll('{name}', customer.name)
+        .replaceAll('{shop}', shop.shopName)
+        .replaceAll('{gift}', gift);
+      const ph = toWhatsappPhone(customer.phone);
+      return `https://wa.me/${ph}?text=${encodeURIComponent(msg)}`;
     }
 
     function switchBarberTab(tab) {
@@ -625,13 +652,15 @@
       if (!list.length) { grid.innerHTML = `<p class="col-span-full text-center text-slate-500 py-8">لا يوجد زبائن مسجلون عبر الباركود بعد.</p>`; return; }
       grid.innerHTML = list.map(c => {
         const stamps = Array.from({ length: 5 }, (_, i) => `<div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-black ${i < c.cuts ? 'gold-gradient text-slate-950' : 'bg-slate-950 text-slate-600 border border-slate-800'}">${i === 4 ? '🎁' : i + 1}</div>`).join('');
+        const giftWaUrl = getGiftWhatsappUrl(shop, c);
         return `
           <div class="card-bg rounded-2xl p-5 space-y-3">
             <div class="flex justify-between"><div><h4 class="font-black text-white">${c.name}</h4><p class="text-xs font-mono text-slate-400">${c.phone}</p></div><span class="text-[11px] text-slate-400">منذ ${daysSince(c.lastVisit)} يوم</span></div>
             <div class="flex justify-between bg-slate-950 p-2.5 rounded-xl">${stamps}</div>
-            <div class="flex gap-2">
+            <div class="flex flex-wrap gap-2">
               ${c.cuts >= 5
-                ? `<button onclick="openGiftModal('${c.id}')" class="flex-1 bg-emerald-500 text-slate-950 font-black py-2 rounded-xl text-xs">صرف الهدية</button>`
+                ? `<a href="${giftWaUrl}" target="_blank" class="flex-1 bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 font-black py-2 rounded-xl text-xs text-center">إرسال الهدية واتساب</a>
+                   <button onclick="openGiftModal('${c.id}')" class="flex-1 bg-emerald-500 text-slate-950 font-black py-2 rounded-xl text-xs">صرف الهدية</button>`
                 : `<div class="flex-1 bg-slate-900 text-amber-400 font-bold py-2 rounded-xl text-xs text-center">يُحتسب عبر الباركود (${c.cuts}/5)</div>`}
               <button onclick="deleteCustomer('${c.id}')" class="bg-slate-800 text-red-400 px-3 rounded-xl text-xs">حذف</button>
             </div>
@@ -685,7 +714,14 @@
     async function saveWhatsappTemplate() {
       getActiveShop().whatsappTemplate = document.getElementById('whatsapp-template-input').value.trim();
       await saveState();
-      showToast('تم الحفظ');
+      showToast('تم حفظ رسالة المتأخرين');
+    }
+
+    async function saveGiftWhatsappTemplate() {
+      getActiveShop().giftWhatsappTemplate = document.getElementById('gift-whatsapp-template-input').value.trim();
+      await saveState();
+      renderCustomers();
+      showToast('تم حفظ رسالة الهدية');
     }
 
     function renderLateCustomers() {
@@ -695,9 +731,8 @@
       if (!late.length) { box.innerHTML = `<p class="col-span-full text-center text-slate-500 py-6">لا يوجد متأخرون.</p>`; return; }
       box.innerHTML = late.map(c => {
         const left = Math.max(0, 5 - c.cuts);
-        const msg = shop.whatsappTemplate.replace('{name}', c.name).replace('{left}', left);
-        let ph = c.phone.replace(/\D/g, '');
-        if (ph.startsWith('0')) ph = '964' + ph.slice(1);
+        const msg = shop.whatsappTemplate.replaceAll('{name}', c.name).replaceAll('{left}', left);
+        const ph = toWhatsappPhone(c.phone);
         return `<div class="card-bg rounded-2xl p-5 flex justify-between items-center border border-red-500/30"><div><h4 class="font-bold">${c.name}</h4><p class="text-xs text-red-400">منذ ${daysSince(c.lastVisit)} يوم</p></div><a href="https://wa.me/${ph}?text=${encodeURIComponent(msg)}" target="_blank" class="bg-emerald-500 text-slate-950 font-black px-4 py-2 rounded-xl text-xs">واتساب</a></div>`;
       }).join('');
     }
@@ -740,12 +775,12 @@
       ).join('');
     }
 
-    function initCustomerPortal(shopId) {
+    async function initCustomerPortal(shopId) {
       document.getElementById('login-screen').classList.add('hidden');
       document.getElementById('customer-portal').classList.remove('hidden');
       portalShop = platform.shops.find(s => s.id === shopId) || platform.shops[0];
 
-      ['portal-step-returning', 'portal-step-phone', 'portal-step-register', 'portal-step-result'].forEach(id =>
+      ['portal-step-loading', 'portal-step-phone', 'portal-step-register', 'portal-step-result'].forEach(id =>
         document.getElementById(id).classList.add('hidden')
       );
 
@@ -762,29 +797,24 @@
       const savedPhone = localStorage.getItem(`barber_cust_phone_${portalShop.id}`);
       const existing = savedPhone ? portalShop.customers.find(c => normalizePhone(c.phone) === normalizePhone(savedPhone)) : null;
 
-      if (existing) {
-        document.getElementById('ret-cust-name').textContent = existing.name;
-        document.getElementById('ret-cust-phone').textContent = existing.phone;
-        renderStamps('ret-stamps-box', existing.cuts || 0);
-        document.getElementById('portal-step-returning').classList.remove('hidden');
+      if (existing && !portalAutoProcessed) {
+        portalAutoProcessed = true;
+        document.getElementById('portal-step-loading').classList.remove('hidden');
+        await recordCustomerCut(existing, '(مسح باركود)');
+      } else if (existing) {
+        showPortalSuccess(existing, true);
       } else {
         document.getElementById('portal-step-phone').classList.remove('hidden');
       }
       lucide.createIcons();
     }
 
-    async function checkinSavedCustomer() {
-      const savedPhone = localStorage.getItem(`barber_cust_phone_${portalShop.id}`);
-      const existing = portalShop.customers.find(c => normalizePhone(c.phone) === normalizePhone(savedPhone));
-      if (!existing) return switchCustomerAccount();
-      await recordCustomerCut(existing, '(مسح باركود)');
-    }
-
     function switchCustomerAccount() {
+      portalAutoProcessed = false;
       if (portalShop) localStorage.removeItem(`barber_cust_phone_${portalShop.id}`);
       document.getElementById('portal-phone-input').value = '';
       document.getElementById('portal-name-input').value = '';
-      ['portal-step-returning', 'portal-step-register', 'portal-step-result'].forEach(id =>
+      ['portal-step-loading', 'portal-step-register', 'portal-step-result'].forEach(id =>
         document.getElementById(id).classList.add('hidden')
       );
       document.getElementById('portal-step-phone').classList.remove('hidden');
@@ -799,6 +829,7 @@
       const existing = portalShop.customers.find(c => normalizePhone(c.phone) === norm);
       if (existing) {
         localStorage.setItem(`barber_cust_phone_${portalShop.id}`, existing.phone);
+        portalAutoProcessed = true;
         await recordCustomerCut(existing, '(QR)');
       } else {
         document.getElementById('portal-reg-phone-preview').textContent = rawPhone;
@@ -811,30 +842,42 @@
       const name = document.getElementById('portal-name-input').value.trim();
       if (!name) return showToast('اكتب اسمك', 'error');
       const srv = portalShop.services[0] || { name: 'حلاقة', price: 0 };
-      const cust = { id: 'cust_' + Date.now(), name, phone: portalTempPhone, cuts: 1, totalGifts: 0, lastVisit: new Date().toISOString() };
+      const todayStr = getTodayKey();
+      const cust = { id: 'cust_' + Date.now(), name, phone: portalTempPhone, cuts: 1, totalGifts: 0, lastVisit: new Date().toISOString(), lastCutDay: todayStr };
       portalShop.customers.unshift(cust);
       portalShop.logs.unshift({ customerName: name, action: `${srv.name} (حساب جديد QR)`, price: srv.price, type: 'cut', date: new Date().toISOString() });
       localStorage.setItem(`barber_cust_phone_${portalShop.id}`, portalTempPhone);
+      portalAutoProcessed = true;
       await saveState();
-      showPortalSuccess(cust);
+      showPortalSuccess(cust, false);
     }
 
     async function recordCustomerCut(cust, tag) {
+      const todayStr = getTodayKey();
+      const lastDay = cust.lastCutDay || (cust.lastVisit ? cust.lastVisit.slice(0, 10) : '');
+      if (lastDay === todayStr) {
+        showPortalSuccess(cust, true);
+        return;
+      }
+
       const srv = portalShop.services[0] || { name: 'حلاقة', price: 0 };
       cust.cuts = Math.min(5, (cust.cuts || 0) + 1);
       cust.lastVisit = new Date().toISOString();
+      cust.lastCutDay = todayStr;
       portalShop.logs.unshift({ customerName: cust.name, action: `${srv.name} ${tag}`, price: srv.price, type: 'cut', date: new Date().toISOString() });
       await saveState();
-      showPortalSuccess(cust);
+      showPortalSuccess(cust, false);
     }
 
-    function showPortalSuccess(cust) {
-      ['portal-step-returning', 'portal-step-phone', 'portal-step-register'].forEach(id =>
+    function showPortalSuccess(cust, alreadyCountedToday = false) {
+      ['portal-step-loading', 'portal-step-phone', 'portal-step-register'].forEach(id =>
         document.getElementById(id).classList.add('hidden')
       );
       document.getElementById('portal-step-result').classList.remove('hidden');
       document.getElementById('portal-res-title').textContent = `نورتنا يا ${cust.name}!`;
-      document.getElementById('portal-res-sub').textContent = `رصيدك الحالي: ${cust.cuts} من 5 حلقات`;
+      document.getElementById('portal-res-sub').textContent = alreadyCountedToday
+        ? `تم احتساب حلاقة اليوم مسبقاً — رصيدك: ${cust.cuts} من 5`
+        : `تمت إضافة نقطة تلقائياً — رصيدك: ${cust.cuts} من 5 حلقات`;
       document.getElementById('portal-res-phone').textContent = `حسابك محفوظ بالرقم: ${cust.phone}`;
       renderStamps('portal-stamps-box', cust.cuts || 0);
       document.getElementById('portal-gift-alert').classList.toggle('hidden', cust.cuts < 5);
